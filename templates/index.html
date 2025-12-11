@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Hệ thống nhận diện biển số xe tự động sử dụng AI">
+    <title>Nhận Diện Biển Số Xe - Thien Nhat Group</title>
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-car-side"></i>
+                    <span>Thien Nhat Group</span>
+                </div>
+                <nav class="nav">
+                    <a href="#home" class="nav-link active">Trang Chủ</a>
+                    <a href="#features" class="nav-link">Tính Năng</a>
+                    <a href="#about" class="nav-link">Giới Thiệu</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero">
+        <div class="hero-background">
+            <div class="animated-bg"></div>
+        </div>
+        <div class="container">
+            <div class="hero-content">
+                <h1 class="hero-title">
+                    <span class="gradient-text">Nhận Diện Biển Số Xe</span>
+                    <br>Bằng Công Nghệ AI
+                </h1>
+                <p class="hero-subtitle">
+                    Hệ thống tự động nhận diện biển số xe máy và ô tô với độ chính xác cao
+                    <br>sử dụng Computer Vision và Deep Learning
+                </p>
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <div class="stat-number">90%</div>
+                        <div class="stat-label">Độ Chính Xác</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number">&lt;60s</div>
+                        <div class="stat-label">Thời Gian Xử Lý</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-number">24/7</div>
+                        <div class="stat-label">Hoạt Động</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Upload Section -->
+    <section class="upload-section">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Nhận Diện Ngay</h2>
+                <p class="section-subtitle">Tải ảnh lên và nhận kết quả trong vài giây</p>
+            </div>
+
+            <div class="upload-container">
+                <!-- Upload Area -->
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" id="fileInput" accept="image/*" hidden>
+                    <div class="upload-content">
+                        <div class="upload-icon">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                        </div>
+                        <h3 class="upload-title">Kéo thả ảnh vào đây</h3>
+                        <p class="upload-text">hoặc</p>
+                        <button class="btn btn-primary" id="selectFileBtn">
+                            <i class="fas fa-folder-open"></i>
+                            Chọn Từ Máy Tính
+                        </button>
+                        <p class="upload-hint">Hỗ trợ: JPG, PNG, BMP (Tối đa 16MB)</p>
+                    </div>
+                </div>
+
+                <!-- Preview Area -->
+                <div class="preview-area" id="previewArea" style="display: none;">
+                    <div class="preview-header">
+                        <h3>Ảnh Đã Chọn</h3>
+                        <button class="btn-close" id="closePreview">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="preview-content">
+                        <img id="previewImage" src="" alt="Preview">
+                    </div>
+                    <div class="preview-actions">
+                        <button class="btn btn-success btn-large" id="analyzeBtn">
+                            <i class="fas fa-search"></i>
+                            Bắt Đầu Nhận Diện
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <p class="loading-text">Đang phân tích ảnh...</p>
+            <p class="loading-subtext">Vui lòng đợi trong giây lát</p>
+        </div>
+    </div>
+
+    <!-- Result Section -->
+    <section class="result-section" id="resultSection" style="display: none;">
+        <div class="container">
+            <div class="result-container">
+                <div class="result-header">
+                    <h2>Kết Quả Nhận Diện</h2>
+                    <button class="btn btn-secondary" id="newAnalysisBtn">
+                        <i class="fas fa-redo"></i>
+                        Phân Tích Ảnh Khác
+                    </button>
+                </div>
+
+                <div class="result-content">
+                    <!-- Result Image -->
+                    <div class="result-image-container">
+                        <div class="result-image-wrapper">
+                            <img id="resultImage" src="" alt="Result">
+                            <div class="image-overlay">
+                                <i class="fas fa-search-plus"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Result Details -->
+                    <div class="result-details">
+                        <div class="result-card">
+                            <div class="result-icon success">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div class="result-info">
+                                <h3>Biển Số Xe</h3>
+                                <div class="license-plate" id="licensePlate">
+                                    -
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <div class="result-icon info">
+                                <i class="fas fa-chart-line"></i>
+                            </div>
+                            <div class="result-info">
+                                <h3>Độ Tin Cậy</h3>
+                                <div class="confidence-bar">
+                                    <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
+                                </div>
+                                <p class="confidence-text" id="confidenceText">0%</p>
+                            </div>
+                        </div>
+
+                        <div class="result-card">
+                            <div class="result-icon warning">
+                                <i class="fas fa-info-circle"></i>
+                            </div>
+                            <div class="result-info">
+                                <h3>Trạng Thái</h3>
+                                <p class="status-text" id="statusText">-</p>
+                            </div>
+                        </div>
+
+                        <div class="result-actions">
+                            <button class="btn btn-primary" id="downloadBtn">
+                                <i class="fas fa-download"></i>
+                                Tải Ảnh Kết Quả
+                            </button>
+                            <button class="btn btn-secondary" id="copyBtn">
+                                <i class="fas fa-copy"></i>
+                                Copy Biển Số
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="features">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Tính Năng Nổi Bật</h2>
+                <p class="section-subtitle">Công nghệ tiên tiến cho kết quả tốt nhất</p>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-brain"></i>
+                    </div>
+                    <h3>AI Thông Minh</h3>
+                    <p>Sử dụng thuật toán Deep Learning để nhận diện chính xác biển số</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                    <h3>Xử Lý Nhanh</h3>
+                    <p>Phân tích và trả về kết quả trong vài giây với hiệu suất cao</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <h3>Bảo Mật Cao</h3>
+                    <p>Dữ liệu được mã hóa và bảo vệ theo tiêu chuẩn cao nhất</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <h3>Đa Nền Tảng</h3>
+                    <p>Hoạt động mượt mà trên mọi thiết bị: Desktop, Tablet, Mobile</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-cogs"></i>
+                    </div>
+                    <h3>Tự Động Hóa</h3>
+                    <p>Xử lý tự động từ A-Z không cần can thiệp thủ công</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-chart-pie"></i>
+                    </div>
+                    <h3>Báo Cáo Chi Tiết</h3>
+                    <p>Cung cấp thông tin chi tiết về độ chính xác và kết quả phân tích</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="about">
+        <div class="container">
+            <div class="about-content">
+                <div class="about-text">
+                    <h2 class="section-title">Về Hệ Thống</h2>
+                    <p>
+                        Hệ thống nhận diện biển số xe của chúng tôi sử dụng công nghệ Computer Vision 
+                        và Machine Learning tiên tiến, kết hợp OpenCV và EasyOCR để mang lại độ chính 
+                        xác cao trong việc phát hiện và đọc biển số xe.
+                    </p>
+                    <p>
+                        Với khả năng xử lý hình ảnh thông minh, hệ thống có thể nhận diện chính xác 
+                        biển số cả xe máy và ô tô trong nhiều điều kiện ánh sáng và góc chụp khác nhau.
+                    </p>
+                    <div class="tech-stack">
+                        <div class="tech-item">
+                            <i class="fab fa-python"></i>
+                            <span>Python</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-eye"></i>
+                            <span>OpenCV</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fas fa-robot"></i>
+                            <span>EasyOCR</span>
+                        </div>
+                        <div class="tech-item">
+                            <i class="fab fa-html5"></i>
+                            <span>HTML5</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="about-visual">
+                    <div class="visual-card">
+                        <i class="fas fa-camera"></i>
+                        <h3>Nhận Diện Tự Động</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3>Thien Nhat Group</h3>
+                    <p>AI Plate Recognition - Giải pháp nhận diện biển số xe thông minh và hiện đại</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Liên Hệ</h4>
+                    <p><i class="fas fa-envelope"></i> nhatnt1302@ut.edu.vn</p>
+                    <p><i class="fas fa-phone"></i> (84) 123-456-789</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Contact</h4>
+                    <div class="social-links">
+                        <a href="#"><i class="fab fa-facebook"></i></a>
+                        <a href="#"><i class="fab fa-twitter"></i></a>
+                        <a href="#"><i class="fab fa-linkedin"></i></a>
+                        <a href="#"><i class="fab fa-github"></i></a>
+                    </div>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 Thien Nhat Group - AI Plate Recognition. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i class="fas fa-check-circle"></i>
+        <span id="toastMessage">Thông báo</span>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
