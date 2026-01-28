@@ -103,6 +103,7 @@
                     <div class="preview-content">
                         <img id="previewImage" src="" alt="Preview">
                     </div>
+                    
                     <div class="preview-actions">
                         <button class="btn btn-success btn-large" id="analyzeBtn">
                             <i class="fas fa-search"></i>
@@ -136,62 +137,13 @@
                 </div>
 
                 <div class="result-content">
-                    <!-- Result Image -->
-                    <div class="result-image-container">
+                    <!-- Result Image Only -->
+                    <div class="result-image-container" style="width: 100%; max-width: 100%;">
                         <div class="result-image-wrapper">
                             <img id="resultImage" src="" alt="Result">
                             <div class="image-overlay">
                                 <i class="fas fa-search-plus"></i>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Result Details -->
-                    <div class="result-details">
-                        <div class="result-card">
-                            <div class="result-icon success">
-                                <i class="fas fa-check-circle"></i>
-                            </div>
-                            <div class="result-info">
-                                <h3>Biển Số Xe</h3>
-                                <div class="license-plate" id="licensePlate">
-                                    -
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="result-card">
-                            <div class="result-icon info">
-                                <i class="fas fa-chart-line"></i>
-                            </div>
-                            <div class="result-info">
-                                <h3>Độ Tin Cậy</h3>
-                                <div class="confidence-bar">
-                                    <div class="confidence-fill" id="confidenceFill" style="width: 0%"></div>
-                                </div>
-                                <p class="confidence-text" id="confidenceText">0%</p>
-                            </div>
-                        </div>
-
-                        <div class="result-card">
-                            <div class="result-icon warning">
-                                <i class="fas fa-info-circle"></i>
-                            </div>
-                            <div class="result-info">
-                                <h3>Trạng Thái</h3>
-                                <p class="status-text" id="statusText">-</p>
-                            </div>
-                        </div>
-
-                        <div class="result-actions">
-                            <button class="btn btn-primary" id="downloadBtn">
-                                <i class="fas fa-download"></i>
-                                Tải Ảnh Kết Quả
-                            </button>
-                            <button class="btn btn-secondary" id="copyBtn">
-                                <i class="fas fa-copy"></i>
-                                Copy Biển Số
-                            </button>
                         </div>
                     </div>
                 </div>

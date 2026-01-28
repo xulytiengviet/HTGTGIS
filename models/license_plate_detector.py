@@ -2,704 +2,459 @@ import cv2
 import numpy as np
 import easyocr
 import re
-import os
-from pathlib import Path
+from typing import List, Tuple, Optional, Dict
 
 class LicensePlateDetector:
     """
-    Class xử lý nhận diện biển số xe máy và ô tô
-    Sử dụng YOLOv8 để phát hiện biển số + EasyOCR để đọc text
+    Nhận diện biển số xe Việt Nam bằng OpenCV + EasyOCR
+    Pipeline: Ảnh → Tiền xử lý → Tìm vùng biển (contour/edge) → Crop → OCR → Sửa bằng luật
     """
     
     def __init__(self):
-        # Khởi tạo EasyOCR reader với tiếng Anh
-        self.reader = easyocr.Reader(['en'], gpu=False)
+        """Khởi tạo EasyOCR reader"""
+        print("🔧 Đang khởi tạo EasyOCR...")
+        self.reader = easyocr.Reader(['en'], gpu=False, verbose=False)
+        print("✅ EasyOCR đã sẵn sàng!")
         
-        # Khởi tạo YOLOv8 model
-        self.yolo_model = None
-        self.use_yolo = False
-        
-        # Tìm model YOLOv8 đã train
-        model_paths = [
-            Path(__file__).parent / 'trained' / 'yolov8_lp.pt',
-            Path(__file__).parent.parent / 'train' / 'yolov8' / 'runs' / 'license_plate_detector' / 'weights' / 'best.pt',
-            Path(__file__).parent.parent / 'yolov8_lp.pt',
+        # Luật biển số Việt Nam
+        self.province_codes = [
+            # Các tỉnh thành
+            '11', '12', '13', '14', '15', '16', '17', '18', '19',  # Hà Nội, các tỉnh phía Bắc
+            '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39',
+            '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59',
+            '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79',
+            '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99'
         ]
         
-        for model_path in model_paths:
-            if model_path.exists():
-                try:
-                    from ultralytics import YOLO
-                    self.yolo_model = YOLO(str(model_path))
-                    self.use_yolo = True
-                    print(f"✅ Đã load YOLOv8 model: {model_path}")
-                    break
-                except Exception as e:
-                    print(f"⚠️ Không thể load YOLOv8 từ {model_path}: {e}")
-        
-        if not self.use_yolo:
-            print("⚠️ Không tìm thấy YOLOv8 model, sử dụng phương pháp contour detection")
+        # Ký tự thường bị nhầm lẫn
+        self.confusable_chars = {
+            '0': 'O', 'O': '0',
+            '1': 'I', 'I': '1', 
+            '5': 'S', 'S': '5',
+            '8': 'B', 'B': '8',
+            'D': '0', 'Q': '0',
+            'Z': '2', '2': 'Z',
+        }
     
-    def auto_rotate_image(self, image):
+    def preprocess_image(self, image: np.ndarray) -> np.ndarray:
         """
-        Tự động xoay ảnh để biển số nằm ngang
+        Tiền xử lý ảnh để tăng chất lượng phát hiện biển số
         """
-        try:
-            # Phát hiện góc nghiêng bằng cách tìm cạnh
-            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if len(image.shape) == 3 else image
-            edges = cv2.Canny(gray, 50, 150, apertureSize=3)
-            lines = cv2.HoughLinesP(edges, 1, np.pi/180, 100, minLineLength=100, maxLineGap=10)
-            
-            if lines is not None and len(lines) > 0:
-                # Tính góc trung bình
-                angles = []
-                for line in lines:
-                    x1, y1, x2, y2 = line[0]
-                    angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
-                    angles.append(angle)
-                
-                median_angle = np.median(angles)
-                
-                # Nếu góc nghiêng > 5 độ, xoay lại
-                if abs(median_angle) > 5 and abs(median_angle) < 45:
-                    center = (image.shape[1] // 2, image.shape[0] // 2)
-                    rotation_matrix = cv2.getRotationMatrix2D(center, median_angle, 1.0)
-                    rotated = cv2.warpAffine(image, rotation_matrix, (image.shape[1], image.shape[0]),
-                                            flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-                    return rotated
-        except:
-            pass
+        # Resize nếu ảnh quá lớn (giảm thời gian xử lý)
+        height, width = image.shape[:2]
+        max_width = 1920
+        if width > max_width:
+            scale = max_width / width
+            image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         
         return image
     
-    def preprocess_image(self, image):
+    def find_license_plate_regions(self, image: np.ndarray) -> List[Tuple[int, int, int, int]]:
         """
-        Tiền xử lý ảnh để tăng chất lượng nhận diện
+        Tìm các vùng có thể là biển số xe bằng contour detection
+        
+        Returns:
+            List of bounding boxes (x, y, w, h)
         """
         # Chuyển sang ảnh xám
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         
-        # Tăng kích thước nếu ảnh quá nhỏ
-        height, width = gray.shape
-        if height < 500 or width < 500:
-            scale = max(500/height, 500/width)
-            gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        # Tăng độ tương phản
+        gray = cv2.equalizeHist(gray)
         
-        return gray
-    
-    def detect_license_plate_contours(self, image):
-        """
-        Phát hiện biển số bằng phương pháp contour
-        Phù hợp cho cả xe máy và ô tô
-        """
-        gray = self.preprocess_image(image)
+        # Bilateral filter - giảm nhiễu nhưng giữ cạnh sắc nét
+        blurred = cv2.bilateralFilter(gray, 11, 17, 17)
         
-        # Bilateral filter - giảm nhiễu nhưng giữ cạnh
-        bilateral = cv2.bilateralFilter(gray, 11, 17, 17)
+        # Phát hiện cạnh bằng Canny
+        edged = cv2.Canny(blurred, 30, 200)
         
-        # Phát hiện cạnh với Canny
-        edged = cv2.Canny(bilateral, 30, 200)
+        # Morphological closing để kết nối các cạnh gần nhau
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+        closed = cv2.morphologyEx(edged, cv2.MORPH_CLOSE, kernel)
         
         # Tìm contours
-        contours, _ = cv2.findContours(edged.copy(), cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
-        contours = sorted(contours, key=cv2.contourArea, reverse=True)[:15]
+        contours, _ = cv2.findContours(closed, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
         
-        license_plate_contours = []
+        # Sắp xếp theo diện tích (lớn nhất trước)
+        contours = sorted(contours, key=cv2.contourArea, reverse=True)[:30]
+        
+        plate_candidates = []
         
         for contour in contours:
-            # Tính chu vi và xấp xỉ contour
-            perimeter = cv2.arcLength(contour, True)
-            approx = cv2.approxPolyDP(contour, 0.018 * perimeter, True)
-            
             # Lấy bounding box
-            x, y, w, h = cv2.boundingRect(approx)
-            aspect_ratio = w / float(h)
-            area = cv2.contourArea(contour)
-            
-            # Điều kiện cho biển số:
-            # - 4 góc (hình chữ nhật)
-            # - Tỷ lệ khung hình phù hợp (1.5 - 5.0 cho ô tô, 1.2 - 4.0 cho xe máy)
-            # - Diện tích hợp lý
-            if len(approx) == 4 and 1.2 <= aspect_ratio <= 5.5 and area > 1000:
-                license_plate_contours.append({
-                    'contour': approx,
-                    'bbox': (x, y, w, h),
-                    'area': area,
-                    'aspect_ratio': aspect_ratio
-                })
-        
-        return license_plate_contours
-    
-    def detect_license_plate_cascade(self, image):
-        """
-        Phương pháp dự phòng sử dụng morphological operations
-        """
-        gray = self.preprocess_image(image)
-        
-        # Top-hat và Black-hat transform
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (17, 5))
-        tophat = cv2.morphologyEx(gray, cv2.MORPH_TOPHAT, kernel)
-        blackhat = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
-        
-        # Kết hợp
-        combined = cv2.add(tophat, blackhat)
-        
-        # Threshold
-        _, thresh = cv2.threshold(combined, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        
-        # Tìm contours
-        contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        
-        candidates = []
-        for contour in contours:
             x, y, w, h = cv2.boundingRect(contour)
+            
+            # Tính các đặc trưng
             aspect_ratio = w / float(h)
             area = w * h
             
-            if 1.2 <= aspect_ratio <= 5.5 and area > 1000:
-                candidates.append({
-                    'contour': contour,
-                    'bbox': (x, y, w, h),
-                    'area': area,
-                    'aspect_ratio': aspect_ratio
-                })
+            # Lọc theo tiêu chí biển số:
+            # 1. Tỷ lệ khung hình: 1.5 - 5.5 (biển xe máy thường 1.5-2.5, ô tô 2.0-5.0)
+            # 2. Diện tích tối thiểu: 2000 pixels
+            # 3. Kích thước tối thiểu: w >= 80, h >= 20
+            if (1.5 <= aspect_ratio <= 5.5 and 
+                area > 2000 and 
+                w >= 80 and h >= 20 and
+                w < image.shape[1] * 0.9 and h < image.shape[0] * 0.9):
+                
+                # Tính độ "chữ nhật" của contour
+                perimeter = cv2.arcLength(contour, True)
+                approx = cv2.approxPolyDP(contour, 0.02 * perimeter, True)
+                
+                # Ưu tiên các hình 4 cạnh (hình chữ nhật)
+                if len(approx) >= 4:
+                    plate_candidates.append((x, y, w, h, area))
         
-        return candidates
+        # Loại bỏ các vùng trùng lặp (non-maximum suppression đơn giản)
+        plate_candidates = self._non_max_suppression(plate_candidates)
+        
+        return [(x, y, w, h) for x, y, w, h, _ in plate_candidates]
     
-    def detect_license_plate_yolo(self, image):
+    def _non_max_suppression(self, boxes: List[Tuple], overlap_threshold: float = 0.5) -> List[Tuple]:
         """
-        Phát hiện biển số bằng YOLOv8 - Độ chính xác cao nhất
+        Loại bỏ các bounding box trùng lặp
         """
-        if not self.use_yolo or self.yolo_model is None:
+        if len(boxes) == 0:
             return []
         
-        try:
-            # Dự đoán với YOLOv8 - Giảm threshold để phát hiện tốt hơn
-            results = self.yolo_model.predict(image, conf=0.15, verbose=False)
+        # Sắp xếp theo diện tích (lớn nhất trước)
+        boxes = sorted(boxes, key=lambda x: x[4], reverse=True)
+        
+        selected = []
+        
+        for box in boxes:
+            x1, y1, w1, h1, _ = box
             
-            candidates = []
-            for result in results:
-                boxes = result.boxes
-                for box in boxes:
-                    # Lấy tọa độ bounding box
-                    x1, y1, x2, y2 = box.xyxy[0].cpu().numpy()
-                    x, y, w, h = int(x1), int(y1), int(x2-x1), int(y2-y1)
-                    
-                    # Tính thông tin
-                    aspect_ratio = w / float(h) if h > 0 else 0
-                    area = w * h
-                    confidence = float(box.conf[0])
-                    
-                    candidates.append({
-                        'bbox': (x, y, w, h),
-                        'area': area,
-                        'aspect_ratio': aspect_ratio,
-                        'confidence': confidence,
-                        'source': 'yolo'
-                    })
+            # Kiểm tra xem có trùng với box nào đã chọn không
+            is_overlap = False
+            for sel_box in selected:
+                x2, y2, w2, h2, _ = sel_box
+                
+                # Tính IoU (Intersection over Union)
+                x_overlap = max(0, min(x1 + w1, x2 + w2) - max(x1, x2))
+                y_overlap = max(0, min(y1 + h1, y2 + h2) - max(y1, y2))
+                intersection = x_overlap * y_overlap
+                
+                union = w1 * h1 + w2 * h2 - intersection
+                iou = intersection / union if union > 0 else 0
+                
+                if iou > overlap_threshold:
+                    is_overlap = True
+                    break
             
-            # Sắp xếp theo confidence
-            candidates = sorted(candidates, key=lambda x: x.get('confidence', 0), reverse=True)
-            return candidates
-            
-        except Exception as e:
-            print(f"Lỗi khi dùng YOLOv8: {e}")
-            return []
+            if not is_overlap:
+                selected.append(box)
+        
+        return selected
     
-    def extract_plate_region(self, image, bbox):
+    def preprocess_plate_for_ocr(self, plate_img: np.ndarray) -> np.ndarray:
         """
-        Cắt và tiền xử lý vùng biển số
+        Tiền xử lý vùng biển số trước khi đưa vào OCR
         """
-        x, y, w, h = bbox
+        # Resize để tăng chất lượng OCR
+        height, width = plate_img.shape[:2]
+        if height < 100:
+            scale = 100 / height
+            plate_img = cv2.resize(plate_img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
         
-        # Mở rộng vùng một chút để đảm bảo không bỏ sót
-        padding = 5
-        x = max(0, x - padding)
-        y = max(0, y - padding)
-        w = min(image.shape[1] - x, w + 2*padding)
-        h = min(image.shape[0] - y, h + 2*padding)
+        # Chuyển sang ảnh xám
+        if len(plate_img.shape) == 3:
+            gray = cv2.cvtColor(plate_img, cv2.COLOR_BGR2GRAY)
+        else:
+            gray = plate_img
         
-        plate_crop = image[y:y+h, x:x+w]
+        # Tăng độ tương phản
+        gray = cv2.equalizeHist(gray)
         
-        return plate_crop
+        # Denoise
+        denoised = cv2.fastNlMeansDenoising(gray)
+        
+        # Threshold adaptive để tách text khỏi background
+        thresh = cv2.adaptiveThreshold(
+            denoised, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
+            cv2.THRESH_BINARY, 11, 2
+        )
+        
+        # Thử cả ảnh âm bản
+        inverted = cv2.bitwise_not(thresh)
+        
+        return thresh, inverted
     
-    def preprocess_plate_for_ocr(self, plate_image):
+    def read_plate_text(self, plate_img: np.ndarray) -> Tuple[str, float]:
         """
-        Tiền xử lý biển số trước khi OCR - Tối ưu cho biển số phản quang Việt Nam
-        Đặc trưng: nền trắng/vàng phản quang, chữ đen, font vuông
+        Đọc text từ vùng biển số bằng EasyOCR
+        
+        Returns:
+            (text, confidence)
         """
-        try:
-            # Chuyển sang grayscale
-            if len(plate_image.shape) == 3:
-                gray = cv2.cvtColor(plate_image, cv2.COLOR_BGR2GRAY)
-            else:
-                gray = plate_image.copy()
-            
-            # Kiểm tra kích thước hợp lệ
-            if gray.shape[0] < 10 or gray.shape[1] < 30:
-                return [gray]
-            
-            # Resize lớn hơn để OCR chính xác - biển số cần chiều cao >= 80px
-            target_height = 120  # Tăng từ 60 lên 120 để OCR tốt hơn
-            if gray.shape[0] < target_height:
-                scale = target_height / gray.shape[0]
-                gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-            
-            # Denoise mạnh hơn để loại nhiễu phản quang
-            denoised = cv2.fastNlMeansDenoising(gray, h=15, templateWindowSize=7, searchWindowSize=21)
-            
-            # Tăng độ tương phản - quan trọng cho biển phản quang
-            clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
-            enhanced = clahe.apply(denoised)
-            
-            # Normalize để chuẩn hóa độ sáng
-            normalized = cv2.normalize(enhanced, None, 0, 255, cv2.NORM_MINMAX)
-            
-            # Cân bằng histogram để chữ đen nổi rõ trên nền trắng/vàng
-            equalized = cv2.equalizeHist(normalized)
-            
-            # Làm mịn nhẹ trước khi threshold
-            blurred = cv2.GaussianBlur(equalized, (3, 3), 0)
-            
-            # Otsu threshold - tự động tìm ngưỡng tốt nhất
-            _, binary_otsu = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-            
-            # Adaptive threshold - tốt cho ánh sáng không đều
-            adaptive_mean = cv2.adaptiveThreshold(blurred, 255, cv2.ADAPTIVE_THRESH_MEAN_C, 
-                                                  cv2.THRESH_BINARY, 15, 10)
-            
-            adaptive_gaussian = cv2.adaptiveThreshold(blurred, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
-                                                      cv2.THRESH_BINARY, 15, 10)
-            
-            # Morphological operations để làm sạch và kết nối ký tự
-            kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
-            morph_otsu = cv2.morphologyEx(binary_otsu, cv2.MORPH_CLOSE, kernel)
-            morph_otsu = cv2.morphologyEx(morph_otsu, cv2.MORPH_OPEN, kernel)
-            
-            # Trả về 3 phiên bản tốt nhất (giảm từ 5 xuống 3 để tăng tốc)
-            return [equalized, morph_otsu, adaptive_gaussian]
+        # Tiền xử lý
+        thresh, inverted = self.preprocess_plate_for_ocr(plate_img)
         
-        except Exception as e:
-            print(f"Error in preprocess_plate_for_ocr: {e}")
-            if len(plate_image.shape) == 3:
-                return [cv2.cvtColor(plate_image, cv2.COLOR_BGR2GRAY)]
-            return [plate_image]
-    
-    def clean_text(self, text):
-        """
-        Làm sạch text kết quả từ OCR - Tối ưu cho biển số Việt Nam
-        Loại bỏ nhiễu, chữ thừa, chuẩn hóa format
-        """
-        if not text:
-            return ""
+        best_text = ""
+        best_confidence = 0.0
         
-        # Chuyển sang chữ hoa và loại bỏ khoảng trắng
-        text = text.upper().strip()
-        
-        # Loại bỏ các từ nhiễu thường gặp (tên hãng xe, chữ trên xe)
-        noise_words = ['HONDA', 'YAMAHA', 'SUZUKI', 'PIAGGIO', 'SYM', 'VESPA', 
-                       'WINNER', 'EXCITER', 'VISION', 'LEAD', 'AIR', 'BLADE',
-                       'VIET', 'NAM', 'VN', 'VIETNAM', 'HON', 'YAM', 'SYM']
-        for noise in noise_words:
-            text = text.replace(noise, '')
-        
-        # Loại bỏ ký tự đặc biệt, chỉ giữ chữ và số
-        text = re.sub(r'[^A-Z0-9]', '', text)
-        
-        # Nếu text quá ngắn (biển số VN ít nhất 7-8 ký tự)
-        if len(text) < 5:
-            return ""
-        
-        # Giới hạn độ dài tối đa (biển số VN không quá 9 ký tự)
-        if len(text) > 12:
-            # Tìm pattern biển số trong chuỗi dài
-            # Pattern: 2-3 số + 1 chữ + 4-5 số
-            pattern = r'\d{2,3}[A-Z]\d{4,5}'
-            matches = re.findall(pattern, text)
-            if matches:
-                text = matches[0]
-            else:
-                text = text[:10]
-        
-        # Sửa các lỗi OCR thường gặp
-        ocr_fixes = {
-            'O': '0', 'D': '0', 'Q': '0',  # Chữ O, D, Q -> số 0
-            'I': '1', 'L': '1', 'T': '1',  # Chữ I, L, T -> số 1  
-            'Z': '2',                       # Chữ Z -> số 2
-            'S': '5',                       # Chữ S -> số 5
-            'G': '6',                       # Chữ G -> số 6
-            'B': '8',                       # Chữ B -> số 8
-        }
-        
-        # Áp dụng fix thông minh dựa vào ngữ cảnh
-        result = []
-        for i, char in enumerate(text):
-            prev_is_digit = i > 0 and text[i-1].isdigit()
-            next_is_digit = i < len(text)-1 and text[i+1].isdigit()
-            
-            # Nếu chữ nằm giữa số -> có thể là số bị OCR sai
-            if char.isalpha() and prev_is_digit and next_is_digit:
-                result.append(ocr_fixes.get(char, char))
-            # Nếu chữ T/I/L ở cuối sau số -> có thể là số 1
-            elif char in ['T', 'I', 'L'] and prev_is_digit and not next_is_digit:
-                result.append('1')
-            # Nếu là số đầu tiên hoặc số cuối
-            elif char.isdigit():
-                result.append(char)
-            # Nếu là chữ cái hợp lệ
-            else:
-                result.append(char)
-        
-        cleaned = ''.join(result)
-        
-        # Tìm pattern biển số Việt Nam: 2-3 số + 1 chữ + 4-5 số
-        vn_pattern = r'(\d{2,3})([A-Z])(\d{4,5})'
-        match = re.search(vn_pattern, cleaned)
-        if match:
-            prefix, letter, suffix = match.groups()
-            # Validate chữ cái (không có I, O, Q, W trong biển số VN)
-            invalid_letters = {'I': 'H', 'O': 'D', 'Q': 'C', 'W': 'V'}
-            if letter in invalid_letters:
-                letter = invalid_letters[letter]
-            return prefix + letter + suffix
-        
-        # Thử đảo ngược HOÀN TOÀN chuỗi nếu không match pattern VN
-        # VD: 2222249E1 -> đảo thành 1E9422222
-        # Sau đó thử match lại
-        reversed_text = cleaned[::-1]
-        vn_match_reversed = re.search(vn_pattern, reversed_text)
-        if vn_match_reversed:
-            prefix, letter, suffix = vn_match_reversed.groups()
-            invalid_letters = {'I': 'H', 'O': 'D', 'Q': 'C', 'W': 'V'}
-            if letter in invalid_letters:
-                letter = invalid_letters[letter]
-            return prefix + letter + suffix
-        
-        # Pattern ngược kiểu 2: 4-6 số + 1 chữ + 1-3 số (sai thứ tự từ OCR)
-        # VD: 6666661A -> 66666 + 6 + 1A (sai)
-        reverse_pattern2 = r'^(\d{4,6})([A-Z])(\d{1,3})$'
-        match = re.search(reverse_pattern2, cleaned)
-        if match:
-            suffix, letter, prefix = match.groups()
-            # Đảo ngược lại thành đúng format VN
-            invalid_letters = {'I': 'H', 'O': 'D', 'Q': 'C', 'W': 'V'}
-            if letter in invalid_letters:
-                letter = invalid_letters[letter]
-            # Kiểm tra độ dài hợp lý
-            if 2 <= len(prefix) <= 3 and 4 <= len(suffix) <= 5:
-                return prefix + letter + suffix
-        
-        # Nếu không match pattern VN, trả về text đã clean (cho biển số quốc tế)
-        if len(cleaned) >= 5 and any(c.isdigit() for c in cleaned):
-            return cleaned
-        
-        return ""
-    
-    def ocr_plate(self, plate_image):
-        """
-        Nhận diện text trên biển số với nhiều phương pháp tối ưu
-        Ưu tiên format biển số Việt Nam
-        """
-        preprocessed_images = self.preprocess_plate_for_ocr(plate_image)
-        
-        all_results = []
-        
-        for idx, img in enumerate(preprocessed_images):
+        # Thử đọc cả hai phiên bản (normal và inverted)
+        for img_version in [plate_img, thresh, inverted]:
             try:
-                # OCR với EasyOCR - paragraph mode tối ưu
-                results = self.reader.readtext(
-                    img, 
-                    detail=1, 
-                    paragraph=True,
-                    width_ths=0.6,   # Giảm xuống để ghép text tốt hơn
-                    height_ths=0.5,
-                    decoder='greedy',
-                    beamWidth=3,     # Giảm từ 5 xuống 3 để nhanh hơn
-                    batch_size=4     # Tăng batch size để xử lý nhanh hơn
-                )
+                results = self.reader.readtext(img_version, detail=1, paragraph=False)
                 
-                for result in results:
-                    if len(result) == 3:
-                        bbox, text, confidence = result
-                        if confidence > 0.2:  # Tăng threshold lên 0.2 để chính xác hơn
-                            cleaned = self.clean_text(text)
-                            if cleaned and len(cleaned) >= 5:
-                                all_results.append({
-                                    'text': cleaned,
-                                    'confidence': confidence,
-                                    'original': text,
-                                    'preprocess_idx': idx
-                                })
-                
-                # Chỉ thử non-paragraph nếu paragraph không ra kết quả tốt
-                if idx == 0 and len(all_results) == 0:
-                    results2 = self.reader.readtext(
-                        img, 
-                        detail=1, 
-                        paragraph=False,
-                        width_ths=0.4,  # Tăng để giảm số text box
-                        height_ths=0.4,
-                        decoder='greedy',
-                        batch_size=4
-                    )
-                
-                    # Ghép các text liên tiếp thành chuỗi hoàn chỉnh
-                    if len(results2) >= 2:
-                        # Sắp xếp theo vị trí x (trái -> phải) để đọc đúng thứ tự
-                        sorted_results = []
-                        for result in results2:
-                            if len(result) == 3:
-                                bbox, text, conf = result
-                                # Lấy tọa độ x của góc trái trên
-                                x_pos = bbox[0][0] if isinstance(bbox, list) else 0
-                                sorted_results.append((x_pos, text, conf))
-                        
-                        # Sort theo x position từ trái sang phải
-                        sorted_results.sort(key=lambda r: r[0])
-                        
-                        combined_text = ''
-                        total_confidence = 0
-                        valid_results = 0
-                        
-                        for x_pos, text, conf in sorted_results:
-                            if conf > 0.1:
-                                combined_text += text.upper().strip()
-                                total_confidence += conf
-                                valid_results += 1
-                        
-                        if valid_results > 0:
-                            avg_confidence = total_confidence / valid_results
-                            cleaned = self.clean_text(combined_text)
-                            if cleaned and len(cleaned) >= 5:
-                                all_results.append({
-                                    'text': cleaned,
-                                    'confidence': avg_confidence,
-                                    'original': combined_text,
-                                    'preprocess_idx': idx,
-                                    'method': 'combined'
-                                })
+                for bbox, text, conf in results:
+                    if conf > best_confidence:
+                        best_text = text
+                        best_confidence = conf
                         
             except Exception as e:
-                print(f"OCR error (preprocess {idx}): {e}")
                 continue
         
-        # Nếu không có kết quả, thử với whitelist
-        if not all_results:
-            try:
-                # OCR với allowlist chỉ chữ số hợp lệ
-                results = self.reader.readtext(preprocessed_images[0], detail=1, 
-                                              allowlist='0123456789ABCDEFGHKLMNPRSTUVXYZ')
-                for (bbox, text, confidence) in results:
-                    cleaned = self.clean_text(text)
-                    if cleaned and len(cleaned) >= 3:
-                        all_results.append({
-                            'text': cleaned,
-                            'confidence': confidence,
-                            'original': text
-                        })
-            except:
-                pass
+        # Làm sạch text
+        cleaned_text = self._clean_ocr_text(best_text)
         
-        # Loại bỏ trùng lặp - ưu tiên confidence cao và độ dài đúng
-        unique_results = {}
-        for result in all_results:
-            text = result['text']
-            if text not in unique_results:
-                unique_results[text] = result
+        return cleaned_text, best_confidence
+    
+    def _clean_ocr_text(self, text: str) -> str:
+        """
+        Làm sạch text từ OCR (loại bỏ ký tự không hợp lệ)
+        """
+        # Chỉ giữ chữ cái, số, dấu gạch ngang, dấu chấm
+        text = re.sub(r'[^A-Za-z0-9.\-]', '', text)
+        
+        # Viết hoa tất cả
+        text = text.upper()
+        
+        return text
+    
+    def apply_vietnam_license_plate_rules(self, text: str) -> str:
+        """
+        Áp dụng luật biển số Việt Nam để sửa lỗi OCR
+        
+        Format biển số VN:
+        - Xe máy: 59A-123.45 (2 số + 1 chữ + gạch + 3-5 số + chấm + 2 số)
+        - Ô tô: 30K1-12345 (2 số + 1-2 chữ + 1 số + gạch + 4-5 số)
+        - Ô tô mới: 30K-12345 (2 số + 1 chữ + gạch + 5 số)
+        """
+        if not text:
+            return text
+        
+        # Loại bỏ khoảng trắng
+        text = text.replace(' ', '')
+        
+        # Tách các phần
+        # Pattern 1: XXY-NNN.NN hoặc XXY-NNNN.NN (xe máy)
+        pattern1 = r'^(\d{2})([A-Z]{1})[-.]?(\d{3,5})\.?(\d{2})?$'
+        match = re.match(pattern1, text)
+        if match:
+            province = match.group(1)
+            letter = match.group(2)
+            number1 = match.group(3)
+            number2 = match.group(4) if match.group(4) else ''
+            
+            # Sửa chữ cái thường bị nhầm
+            letter = self._fix_letter(letter)
+            
+            if number2:
+                return f"{province}{letter}-{number1}.{number2}"
             else:
-                # Giữ kết quả có confidence cao hơn
-                if result['confidence'] > unique_results[text]['confidence']:
-                    unique_results[text] = result
+                return f"{province}{letter}-{number1}"
         
-        # Chuyển về list và sắp xếp theo độ tin cậy
-        final_results = list(unique_results.values())
-        final_results.sort(key=lambda x: x['confidence'], reverse=True)
+        # Pattern 2: XXYZ-NNNNN (ô tô)
+        pattern2 = r'^(\d{2})([A-Z]{1,2})(\d{0,1})[-.]?(\d{4,5})$'
+        match = re.match(pattern2, text)
+        if match:
+            province = match.group(1)
+            letters = match.group(2)
+            digit = match.group(3) if match.group(3) else ''
+            number = match.group(4)
+            
+            # Sửa chữ cái
+            letters = ''.join([self._fix_letter(c) for c in letters])
+            
+            return f"{province}{letters}{digit}-{number}"
         
-        return final_results
+        # Nếu không khớp pattern nào, thử sửa một số lỗi thường gặp
+        return self._general_fix(text)
     
-    def validate_license_plate(self, text, strict=False):
+    def _fix_letter(self, letter: str) -> str:
         """
-        Kiểm tra tính hợp lệ của biển số
-        strict=True: Chỉ chấp nhận format Việt Nam
-        strict=False: Chấp nhận cả biển quốc tế
+        Sửa các chữ cái thường bị nhầm với số
         """
-        if not text or len(text) < 5:
-            return False
+        # Trong biển số VN, các vị trí chữ cái không được là số
+        # Ưu tiên chuyển về chữ
+        replacements = {
+            '0': 'O', '1': 'I', '5': 'S', '8': 'B',
+            '6': 'G', '2': 'Z'
+        }
         
-        # Độ dài hợp lý
-        if len(text) > 12:
-            return False
+        if letter in replacements:
+            return replacements[letter]
         
-        # Phải có cả chữ và số
-        has_letter = any(c.isalpha() for c in text)
-        has_digit = any(c.isdigit() for c in text)
-        
-        if not (has_letter and has_digit):
-            return False
-        
-        # Pattern biển số Việt Nam: 2-3 số + 1 chữ + 4-5 số
-        vn_pattern = r'^\d{2,3}[A-Z]\d{4,5}$'
-        if re.match(vn_pattern, text):
-            # Kiểm tra chữ cái hợp lệ (không có I, O, Q, W)
-            letter = re.search(r'[A-Z]', text).group()
-            if letter not in ['I', 'O', 'Q', 'W']:
-                return True
-        
-        # Nếu strict mode, chỉ chấp nhận format VN
-        if strict:
-            return False
-        
-        # Mode không strict: chấp nhận biển quốc tế
-        # Ít nhất 5 ký tự, có chữ và số
-        if len(text) >= 5 and has_letter and has_digit:
-            # Không được toàn chữ hoặc toàn số
-            all_letters = all(c.isalpha() for c in text)
-            all_digits = all(c.isdigit() for c in text)
-            if not (all_letters or all_digits):
-                return True
-        
-        return False
+        return letter
     
-    def detect(self, image_path):
+    def _fix_number(self, number: str) -> str:
         """
-        Hàm chính: Phát hiện và nhận diện biển số với độ chính xác cao
+        Sửa các số thường bị nhầm với chữ
+        """
+        replacements = {
+            'O': '0', 'I': '1', 'L': '1', 'S': '5',
+            'B': '8', 'G': '6', 'Z': '2', 'Q': '0', 'D': '0'
+        }
+        
+        result = ''
+        for char in number:
+            if char in replacements:
+                result += replacements[char]
+            else:
+                result += char
+        
+        return result
+    
+    def _general_fix(self, text: str) -> str:
+        """
+        Sửa chung khi không khớp pattern cụ thể
+        """
+        if len(text) < 5:
+            return text
+        
+        # Giả sử 2 ký tự đầu là số (mã tỉnh)
+        province = self._fix_number(text[:2])
+        
+        # Tìm vị trí số đầu tiên sau mã tỉnh
+        rest = text[2:]
+        
+        # Thêm dấu gạch nếu thiếu
+        if '-' not in rest and '.' not in rest:
+            # Tìm vị trí để thêm dấu gạch (sau chữ cái)
+            for i, char in enumerate(rest):
+                if char.isdigit() and i > 0:
+                    rest = rest[:i] + '-' + rest[i:]
+                    break
+        
+        return province + rest
+    
+    def detect_single(self, image_path: str) -> Tuple[Optional[np.ndarray], str, float, str]:
+        """
+        Nhận diện một biển số từ ảnh
+        
+        Returns:
+            (output_image, license_plate_text, confidence, status_message)
         """
         try:
             # Đọc ảnh
             image = cv2.imread(image_path)
             if image is None:
-                return None, None, "error", "Không thể đọc ảnh", 0
+                return None, "", 0.0, "Không thể đọc ảnh"
             
-            # Kiểm tra kích thước ảnh
-            if image.shape[0] < 50 or image.shape[1] < 50:
-                return None, None, "error", "Ảnh quá nhỏ để xử lý", 0
+            # Tiền xử lý
+            processed = self.preprocess_image(image)
             
-            # Resize ảnh lớn xuống để tăng tốc (giữ tỷ lệ)
-            max_dimension = 1920
-            height, width = image.shape[:2]
-            if height > max_dimension or width > max_dimension:
-                scale = max_dimension / max(height, width)
-                new_width = int(width * scale)
-                new_height = int(height * scale)
-                image = cv2.resize(image, (new_width, new_height), interpolation=cv2.INTER_AREA)
+            # Tìm vùng biển số
+            plate_regions = self.find_license_plate_regions(processed)
             
-            # Tạo bản sao để vẽ
-            output_image = image.copy()
+            if not plate_regions:
+                return image, "", 0.0, "Không tìm thấy biển số trong ảnh"
             
-            # Phát hiện biển số bằng nhiều phương pháp
-            candidates = []
+            # Lấy vùng biển số đầu tiên (lớn nhất)
+            x, y, w, h = plate_regions[0]
             
-            # PHƯƠNG PHÁP 1 (ƯU TIÊN): YOLOv8 - Nếu có model
-            if self.use_yolo:
-                print("🔍 Sử dụng YOLOv8 để phát hiện biển số...")
-                yolo_plates = self.detect_license_plate_yolo(image)
-                if yolo_plates:
-                    candidates.extend(yolo_plates)
-                    print(f"✅ YOLOv8 tìm thấy {len(yolo_plates)} biển số")
+            # Mở rộng một chút để đảm bảo capture đủ
+            padding = 5
+            x = max(0, x - padding)
+            y = max(0, y - padding)
+            w = min(processed.shape[1] - x, w + 2 * padding)
+            h = min(processed.shape[0] - y, h + 2 * padding)
             
-            # PHƯƠNG PHÁP 2 (DỰ PHÒNG): Contour detection
-            if not candidates or len(candidates) < 3:
-                print("🔍 Sử dụng Contour detection...")
-                contour_plates = self.detect_license_plate_contours(image)
-                candidates.extend(contour_plates)
+            # Crop vùng biển số
+            plate_img = processed[y:y+h, x:x+w]
             
-            # PHƯƠNG PHÁP 3 (DỰ PHÒNG): Morphological operations
-            if not candidates or len(candidates) < 3:
-                print("🔍 Sử dụng Morphological operations...")
-                cascade_plates = self.detect_license_plate_cascade(image)
-                candidates.extend(cascade_plates)
+            # Đọc text bằng OCR
+            text, confidence = self.read_plate_text(plate_img)
             
-            # Loại bỏ trùng lặp và sắp xếp
-            # Ưu tiên: YOLOv8 confidence > diện tích
-            def sort_key(x):
-                if x.get('source') == 'yolo':
-                    return (2, x.get('confidence', 0), x['area'])
-                return (1, 0, x['area'])
-            
-            candidates = sorted(candidates, key=sort_key, reverse=True)
-            
-            best_result = None
-            best_confidence = 0
-            best_bbox = None
-            
-            # Thử OCR trên các vùng ứng viên - ưu tiên vùng có tỷ lệ khung hình đúng
-            for candidate in candidates[:10]:  # Thử 10 vùng tốt nhất
-                bbox = candidate['bbox']
-                plate_region = self.extract_plate_region(image, bbox)
-                
-                # OCR
-                ocr_results = self.ocr_plate(plate_region)
-                
-                for result in ocr_results:
-                    # Validate chặt chẽ theo format biển số Việt Nam
-                    if self.validate_license_plate(result['text']):
-                        # Điểm số dựa trên confidence và tỷ lệ khung hình
-                        aspect_ratio = candidate['aspect_ratio']
-                        # Biển số VN thường có tỷ lệ 2:1 đến 4:1
-                        aspect_score = 1.0
-                        if 2.0 <= aspect_ratio <= 4.5:
-                            aspect_score = 1.2
-                        
-                        score = result['confidence'] * aspect_score
-                        
-                        if score > best_confidence:
-                            best_confidence = result['confidence']
-                            best_result = result['text']
-                            best_bbox = bbox
-            
-            # Nếu không tìm thấy với validation chặt, thử OCR trên toàn bộ ảnh
-            if not best_result:
-                print("Không tìm thấy với contour, thử OCR toàn ảnh...")
-                gray = self.preprocess_image(image)
-                ocr_results = self.ocr_plate(gray)
-                
-                for result in ocr_results:
-                    if self.validate_license_plate(result['text']):
-                        best_result = result['text']
-                        best_confidence = result['confidence']
-                        break
-            
-            # Nếu vẫn không có kết quả, thử với các vùng candidate không validate
-            if not best_result and candidates:
-                print("Thử OCR các vùng candidate mà không validation chặt...")
-                for candidate in candidates[:5]:
-                    bbox = candidate['bbox']
-                    plate_region = self.extract_plate_region(image, bbox)
-                    ocr_results = self.ocr_plate(plate_region)
-                    
-                    if ocr_results and len(ocr_results) > 0:
-                        # Lấy kết quả tốt nhất kể cả không validate
-                        result = ocr_results[0]
-                        if len(result['text']) >= 3:
-                            best_result = result['text']
-                            best_confidence = result['confidence']
-                            best_bbox = bbox
-                            break
+            # Áp dụng luật biển số VN
+            corrected_text = self.apply_vietnam_license_plate_rules(text)
             
             # Vẽ kết quả lên ảnh
-            if best_bbox:
-                x, y, w, h = best_bbox
-                cv2.rectangle(output_image, (x, y), (x+w, y+h), (0, 255, 0), 3)
-                
-                if best_result:
-                    # Vẽ text trên ảnh
-                    font_scale = min(w, h) / 100
-                    thickness = max(2, int(font_scale * 2))
-                    cv2.putText(output_image, best_result, (x, y - 10), 
-                               cv2.FONT_HERSHEY_SIMPLEX, font_scale, (0, 255, 0), thickness)
+            output_image = image.copy()
+            cv2.rectangle(output_image, (x, y), (x+w, y+h), (0, 255, 0), 2)
             
-            # Kết quả
-            if best_result:
-                status = "success"
-                message = f"Nhận diện thành công - Biển số: {best_result} (Độ tin cậy: {best_confidence:.1%})"
-            else:
-                status = "error"
-                message = "Không phát hiện được biển số. Vui lòng thử ảnh khác có biển số rõ ràng hơn hoặc chất lượng ảnh tốt hơn."
+            # Vẽ text
+            label = f"{corrected_text} ({confidence*100:.1f}%)"
+            cv2.putText(output_image, label, (x, y-10), 
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
             
-            return output_image, best_result, status, message, best_confidence
-        
+            status = "success" if corrected_text else "Không nhận diện được text"
+            
+            return output_image, corrected_text, confidence, status
+            
         except Exception as e:
-            print(f"Error in detect: {e}")
-            import traceback
-            traceback.print_exc()
-            return None, None, "error", f"Lỗi xử lý: {str(e)}", 0
+            return None, "", 0.0, f"Lỗi: {str(e)}"
+    
+    def detect_multiple(self, image_path: str, max_plates: int = 10) -> Tuple[Optional[np.ndarray], List[Dict], str, str]:
+        """
+        Nhận diện nhiều biển số trong một ảnh
+        
+        Returns:
+            (output_image, plates_list, status, message)
+            plates_list: [{'plate': str, 'confidence': float, 'bbox': [x,y,w,h]}, ...]
+        """
+        try:
+            # Đọc ảnh
+            image = cv2.imread(image_path)
+            if image is None:
+                return None, [], "error", "Không thể đọc ảnh"
+            
+            # Tiền xử lý
+            processed = self.preprocess_image(image)
+            
+            # Tìm vùng biển số
+            plate_regions = self.find_license_plate_regions(processed)
+            
+            if not plate_regions:
+                return image, [], "warning", "Không tìm thấy biển số trong ảnh"
+            
+            # Giới hạn số lượng
+            plate_regions = plate_regions[:max_plates]
+            
+            plates_list = []
+            output_image = image.copy()
+            
+            for idx, (x, y, w, h) in enumerate(plate_regions):
+                # Mở rộng một chút
+                padding = 5
+                x_crop = max(0, x - padding)
+                y_crop = max(0, y - padding)
+                w_crop = min(processed.shape[1] - x_crop, w + 2 * padding)
+                h_crop = min(processed.shape[0] - y_crop, h + 2 * padding)
+                
+                # Crop vùng biển số
+                plate_img = processed[y_crop:y_crop+h_crop, x_crop:x_crop+w_crop]
+                
+                # Đọc text
+                text, confidence = self.read_plate_text(plate_img)
+                
+                # Áp dụng luật
+                corrected_text = self.apply_vietnam_license_plate_rules(text)
+                
+                if corrected_text:  # Chỉ thêm nếu có text
+                    plates_list.append({
+                        'plate': corrected_text,
+                        'confidence': confidence,
+                        'bbox': [x, y, w, h]
+                    })
+                    
+                    # Vẽ lên ảnh
+                    color = (0, 255, 0) if confidence > 0.5 else (0, 165, 255)
+                    cv2.rectangle(output_image, (x, y), (x+w, y+h), color, 2)
+                    
+                    label = f"#{idx+1}: {corrected_text} ({confidence*100:.1f}%)"
+                    cv2.putText(output_image, label, (x, y-10), 
+                               cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+            
+            if not plates_list:
+                return output_image, [], "warning", "Tìm thấy vùng nghi ngờ nhưng không đọc được text"
+            
+            status = "success"
+            message = f"Đã nhận diện {len(plates_list)} biển số"
+            
+            return output_image, plates_list, status, message
+            
+        except Exception as e:
+            return None, [], "error", f"Lỗi: {str(e)}"

@@ -41,9 +41,9 @@ def index():
 
 @app.route('/api/upload', methods=['POST'])
 def upload_file():
-    """API upload và xử lý ảnh"""
+    """API upload và xử lý ảnh - HỖ TRỢ NHIỀU BIỂN SỐ"""
     try:
-        # Kiểm tra file có trong request không
+        # Kiểm tra file
         if 'file' not in request.files:
             return jsonify({
                 'status': 'error',
@@ -52,14 +52,12 @@ def upload_file():
         
         file = request.files['file']
         
-        # Kiểm tra file có được chọn không
         if file.filename == '':
             return jsonify({
                 'status': 'error',
                 'message': 'Chưa chọn file'
             }), 400
         
-        # Kiểm tra file có hợp lệ không
         if not allowed_file(file.filename):
             return jsonify({
                 'status': 'error',
@@ -73,8 +71,8 @@ def upload_file():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
         file.save(filepath)
         
-        # Xử lý nhận diện biển số
-        output_image, license_plate, status, message, confidence = detector.detect(filepath)
+        # Tự động nhận diện TẤT CẢ biển số trong ảnh
+        output_image, plates_list, status, message = detector.detect_multiple(filepath, max_plates=10)
         
         # Lưu ảnh kết quả
         output_filename = f"result_{filename}"
@@ -85,15 +83,22 @@ def upload_file():
         else:
             output_filepath = filepath
         
-        # Chuyển ảnh thành base64
         result_image_base64 = encode_image_to_base64(output_filepath)
         
-        # Chuẩn bị response
+        # Format response
         response_data = {
             'status': status,
             'message': message,
-            'license_plate': license_plate if license_plate else 'Không nhận diện được',
-            'confidence': round(confidence * 100, 2) if confidence else 0,
+            'mode': 'multiple',
+            'count': len(plates_list),
+            'plates': [
+                {
+                    'license_plate': p['plate'],
+                    'confidence': round(p['confidence'] * 100, 2),
+                    'bbox': p['bbox']
+                }
+                for p in plates_list
+            ],
             'original_image': f'/static/uploads/{filename}',
             'result_image': f'/static/uploads/{output_filename}',
             'result_image_base64': result_image_base64
