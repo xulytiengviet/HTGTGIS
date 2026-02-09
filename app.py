@@ -114,7 +114,7 @@ def upload_file():
 
 @app.route('/api/history', methods=['GET'])
 def get_history():
-    """API lấy lịch sử nhận diện (tùy chọn)"""
+    """API lấy lịch sử nhận diện """
     try:
         uploads_dir = app.config['UPLOAD_FOLDER']
         files = os.listdir(uploads_dir)

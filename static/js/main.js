@@ -1,12 +1,17 @@
-// ===========================
-// GLOBAL VARIABLES
-// ===========================
+
+// ==========================================
+// TRANG THAI TOAN CUC
+// selectedFile: file nguoi dung chon de phan tich
+// currentResult: payload ket qua moi nhat tu backend
+// ==========================================
+
 let selectedFile = null;
 let currentResult = null;
 
-// ===========================
-// DOM ELEMENTS
-// ===========================
+// ==========================================
+// THAM CHIEU DOM (cache mot lan de tranh query lap lai)
+// ==========================================
+
 const uploadArea = document.getElementById('uploadArea');
 const fileInput = document.getElementById('fileInput');
 const selectFileBtn = document.getElementById('selectFileBtn');
@@ -20,11 +25,8 @@ const resultImage = document.getElementById('resultImage');
 const newAnalysisBtn = document.getElementById('newAnalysisBtn');
 const toast = document.getElementById('toast');
 
-// ===========================
-// EVENT LISTENERS
-// ===========================
 
-// Click to select file
+// Bam de chon file (ho tro nut nam trong vung keo tha)
 selectFileBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     fileInput.click();
@@ -36,7 +38,7 @@ uploadArea.addEventListener('click', (e) => {
     }
 });
 
-// File input change
+// File input thay doi (duong dan chon file thu cong)
 fileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -45,7 +47,7 @@ fileInput.addEventListener('change', (e) => {
     }
 });
 
-// Drag and drop
+// Keo tha file vao vung upload
 uploadArea.addEventListener('dragover', (e) => {
     e.preventDefault();
     uploadArea.classList.add('drag-over');
@@ -67,24 +69,24 @@ uploadArea.addEventListener('drop', (e) => {
     }
 });
 
-// Close preview
+// Dong khung xem truoc va quay lai trang thai upload
 closePreview.addEventListener('click', () => {
     resetUpload();
 });
 
-// Analyze button
+// Goi xu ly phan tich o backend
 analyzeBtn.addEventListener('click', () => {
     if (selectedFile) {
         analyzeImage();
     }
 });
 
-// New analysis button
+// Bat dau lai tu dau
 newAnalysisBtn.addEventListener('click', () => {
     resetAll();
 });
 
-// Smooth scroll for navigation
+// Cuon mem cho nav links va doi trang thai active
 document.querySelectorAll('.nav-link').forEach(link => {
     link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -99,12 +101,13 @@ document.querySelectorAll('.nav-link').forEach(link => {
     });
 });
 
-// ===========================
-// FUNCTIONS
-// ===========================
+
+// ==========================================
+// CAC HAM CHINH
+// ==========================================
 
 /**
- * Validate if file is an image
+ * Kiem tra file co phai anh hop le
  */
 function isValidImageFile(file) {
     const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/bmp', 'image/gif'];
@@ -112,7 +115,7 @@ function isValidImageFile(file) {
 }
 
 /**
- * Handle file selection
+ * Xu ly file duoc chon: kiem tra, xem truoc, luu trang thai
  */
 function handleFileSelect(file) {
     if (!isValidImageFile(file)) {
@@ -127,7 +130,7 @@ function handleFileSelect(file) {
     
     selectedFile = file;
     
-    // Show preview
+    // Hien thi xem truoc tu file local truoc khi upload
     const reader = new FileReader();
     reader.onload = (e) => {
         previewImage.src = e.target.result;
@@ -139,7 +142,7 @@ function handleFileSelect(file) {
 }
 
 /**
- * Analyze image
+ * Phan tich anh: POST len backend, hien thi ket qua, xu ly loi
  */
 async function analyzeImage() {
     if (!selectedFile) {
@@ -147,10 +150,10 @@ async function analyzeImage() {
         return;
     }
     
-    // Show loading
+    // Hien overlay loading trong khi cho server tra ve
     showLoading();
     
-    // Prepare form data
+    // Tao form-data multipart gui file
     const formData = new FormData();
     formData.append('file', selectedFile);
     
@@ -185,28 +188,28 @@ async function analyzeImage() {
 }
 
 /**
- * Display results - Simplified (only show image)
+ * Hien ket qua - don gian (chi hien anh)
  */
 function displayResults(data) {
     previewArea.style.display = 'none';
     resultSection.style.display = 'block';
     resultSection.classList.add('fade-in-up');
     
-    // Display result image
+    // Uu tien base64 tra ve; neu khong co thi dung duong dan anh
     if (data.result_image_base64) {
         resultImage.src = 'data:image/jpeg;base64,' + data.result_image_base64;
     } else if (data.result_image) {
         resultImage.src = data.result_image;
     }
     
-    // Scroll to results
+    // Cuon xuong khu vuc ket qua sau mot khoang delay nho de ra hieu ung
     setTimeout(() => {
         resultSection.scrollIntoView({ behavior: 'smooth' });
     }, 300);
 }
 
 /**
- * Reset upload area
+ * Dua khu vuc upload ve trang thai mac dinh
  */
 function resetUpload() {
     selectedFile = null;
@@ -217,7 +220,7 @@ function resetUpload() {
 }
 
 /**
- * Reset all
+ * Reset toan bo luong: upload + ket qua
  */
 function resetAll() {
     resetUpload();
@@ -228,21 +231,21 @@ function resetAll() {
 }
 
 /**
- * Show loading overlay
+ * Bat overlay loading
  */
 function showLoading() {
     loadingOverlay.classList.add('active');
 }
 
 /**
- * Hide loading overlay
+ * Tat overlay loading
  */
 function hideLoading() {
     loadingOverlay.classList.remove('active');
 }
 
 /**
- * Show toast notification
+ * Hien thong bao toast
  */
 function showToast(message, type = 'success') {
     const toastMessage = document.getElementById('toastMessage');
@@ -269,7 +272,7 @@ function showToast(message, type = 'success') {
 }
 
 /**
- * Initialize on page load
+ * Khoi tao UI khi page load: animation hero + observer cuon
  */
 document.addEventListener('DOMContentLoaded', () => {
     console.log('🚀 License Plate Recognition System Initialized');
@@ -298,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ===========================
-// KEYBOARD SHORTCUTS
+// PHIM TAT BAN PHIM
 // ===========================
 document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'u') {
@@ -319,8 +322,8 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-// ===========================
-// ERROR HANDLING
+// =============+==============
+// XU LY LOI TOAN CUC
 // ===========================
 window.addEventListener('error', (e) => {
     console.error('Global error:', e.error);

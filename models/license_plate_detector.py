@@ -12,9 +12,9 @@ class LicensePlateDetector:
     
     def __init__(self):
         """Khởi tạo EasyOCR reader"""
-        print("🔧 Đang khởi tạo EasyOCR...")
+        print("khởi tạo EasyOCR...")
         self.reader = easyocr.Reader(['en'], gpu=False, verbose=False)
-        print("✅ EasyOCR đã sẵn sàng!")
+        print("EasyOCR Ready!")
         
         # Luật biển số Việt Nam
         self.province_codes = [
@@ -52,9 +52,6 @@ class LicensePlateDetector:
     def find_license_plate_regions(self, image: np.ndarray) -> List[Tuple[int, int, int, int]]:
         """
         Tìm các vùng có thể là biển số xe bằng contour detection
-        
-        Returns:
-            List of bounding boxes (x, y, w, h)
         """
         # Chuyển sang ảnh xám
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -225,10 +222,9 @@ class LicensePlateDetector:
     
     def apply_vietnam_license_plate_rules(self, text: str) -> str:
         """
-        Áp dụng luật biển số Việt Nam để sửa lỗi OCR
-        
+        Áp dụng luật biển số Việt Nam để sửa lỗi OCR 
         Format biển số VN:
-        - Xe máy: 59A-123.45 (2 số + 1 chữ + gạch + 3-5 số + chấm + 2 số)
+        - Xe máy: 59-A1234.56 (2 số + 1 chữ + gạch + 3-5 số + chấm + 2 số)
         - Ô tô: 30K1-12345 (2 số + 1-2 chữ + 1 số + gạch + 4-5 số)
         - Ô tô mới: 30K-12345 (2 số + 1 chữ + gạch + 5 số)
         """
