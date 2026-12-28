@@ -383,7 +383,7 @@ class LicensePlateDetector:
         except Exception as e:
             return None, "", 0.0, f"Lỗi: {str(e)}"
     
-    def detect_multiple(self, image_path: str, max_plates: int = 10) -> Tuple[Optional[np.ndarray], List[Dict], str, str]:
+    def detect_multiple(self, image_path: str | np.ndarray, max_plates: int = 10) -> Tuple[Optional[np.ndarray], List[Dict], str, str]:
         """
         Nhận diện nhiều biển số trong một ảnh
         
@@ -393,7 +393,7 @@ class LicensePlateDetector:
         """
         try:
             # Đọc ảnh
-            image = cv2.imread(image_path)
+            image = image_path if isinstance(image_path, np.ndarray) else cv2.imread(image_path)
             if image is None:
                 return None, [], "error", "Không thể đọc ảnh"
             
@@ -432,8 +432,9 @@ class LicensePlateDetector:
                 if corrected_text:  # Chỉ thêm nếu có text
                     plates_list.append({
                         'plate': corrected_text,
-                        'confidence': confidence,
-                        'bbox': [x, y, w, h]
+                        'raw': text,
+                        'confidence': float(confidence),
+                        'bbox': [int(v) for v in (x, y, w, h)]
                     })
                     
                     # Vẽ lên ảnh

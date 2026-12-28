@@ -2,6 +2,9 @@ from flask import Flask, render_template, request, jsonify, send_from_directory
 from werkzeug.utils import secure_filename
 import os
 import cv2
+import numpy as np
+from PIL import Image, UnidentifiedImageError
+from io import BytesIO
 import base64
 from datetime import datetime
 from models.license_plate_detector import LicensePlateDetector
@@ -38,6 +41,34 @@ def encode_image_to_base64(image_path):
 def index():
     """Trang chủ"""
     return render_template('index.html')
+
+
+@app.get('/studio/')
+@app.get('/studio/<path:filename>')
+def studio(filename='index.html'):
+    return send_from_directory(os.path.join(app.root_path, 'studio'), filename)
+
+
+@app.post('/api/studio')
+def studio_read():
+    # The new UI never publishes user uploads to static/uploads or history.
+    if request.remote_addr not in ('127.0.0.1', '::1') or request.headers.get('Sec-Fetch-Site') == 'cross-site':
+        return jsonify(error='Local client required'), 403
+    if 'file' not in request.files:
+        return jsonify(error='Missing image'), 400
+    try:
+        data = request.files['file'].read()
+        with Image.open(BytesIO(data)) as picture:
+            if picture.format not in ('PNG', 'JPEG', 'WEBP') or max(picture.size) > 2400:
+                return jsonify(error='Unsupported image or size'), 400
+            image = cv2.cvtColor(np.asarray(picture.convert('RGB')), cv2.COLOR_RGB2BGR)
+    except (ValueError, OSError, Image.DecompressionBombError, UnidentifiedImageError):
+        return jsonify(error='Invalid image'), 400
+    _, plates, status, _ = detector.detect_multiple(image, max_plates=10)
+    if status == 'error':
+        return jsonify(error='Recognition failed'), 500
+    return jsonify(status=status, plates=plates)
+
 
 @app.route('/api/upload', methods=['POST'])
 def upload_file():
@@ -182,4 +213,4 @@ if __name__ == '__main__':
     print("🌐 Mở trình duyệt và truy cập: http://localhost:5000")
     print("⏹️  Nhấn Ctrl+C để dừng server")
     print("=" * 60)
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=False, host='127.0.0.1', port=5000)

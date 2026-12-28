@@ -1,0 +1,17 @@
+{
+  "name": "htgtgis-studio",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "score": "node engine/score.mjs",
+    "native": "g++ -O3 -std=c++17 engine/native.cpp -o engine/raster"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

@@ -1,6 +1,12 @@
 # HỆ THỐNG NHẬN DIỆN BIỂN SỐ XE VIỆT NAM
 
-## Tổng Quan
+## HTGTGIS Studio · C++17 và TypeScript
+
+**[Hướng dẫn Studio](STUDIO.md)** · [Lõi C++](engine/raster.cpp) · [Giao diện](studio/index.html) · [Nguồn ảnh](studio/assets/ATTRIBUTION.md)
+
+Trên Windows có Python 3, mở **HTGTGIS.cmd**. Để dùng EasyOCR chạy `python app.py` và vào [Studio trên máy](http://127.0.0.1:5000/studio/). Trang tĩnh xử lý trong trình duyệt, hỗ trợ đọc ảnh có bốn góc, tạo bộ mẫu 90/180 ảnh và chấm dự đoán JSON. Dữ liệu tổng hợp dùng cho nghiên cứu, chưa đo hiệu năng camera thật.
+
+## Tổng quan ứng dụng Flask gốc
 
 Đây là một hệ thống nhận diện biển số xe tự động (ALPR - Automatic License Plate Recognition) được thiết kế đặc biệt cho biển số xe Việt Nam. Hệ thống sử dụng kỹ thuật Computer Vision kết hợp với công nghệ OCR hiện đại để đạt độ chính xác cao mà không cần phải huấn luyện deep learning model.
 
@@ -371,4 +377,3 @@ Dự án này sử dụng các thư viện mã nguồn mở:
 - NumPy - Thư viện tính toán khoa học
 
 Cảm ơn cộng đồng Python và các nhà phát triển đã đóng góp các công cụ tuyệt vời này.
-

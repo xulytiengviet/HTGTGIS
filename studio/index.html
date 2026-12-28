@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTGTGIS · Phòng mô phỏng biển số</title><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<body>
+<header><div class="shell top">
+<div class="brand"><svg viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect width="40" height="40" rx="11" stroke="none" fill="#007c70"/><path stroke="white" d="M8 16v-5h6m12 0h6v5m0 8v5h-6m-12 0H8v-5M8 20h24m-17-4h10m-10 8h10"/></svg>HTGTGIS</div>
+<nav id="nav"><button data-tab="synth" aria-current="page"><i data-i="layers"></i>Tạo dữ liệu</button><button data-tab="recognize"><i data-i="scan"></i>Nhận diện</button><button data-tab="score"><i data-i="chart"></i>Đánh giá</button></nav>
+<div class="local"><b></b> Xử lý cục bộ</div>
+</div></header>
+<main class="shell">
+<div class="heading"><div><h1 id="title">Mô phỏng biển số</h1><p id="subtitle">Tạo ảnh, kiểm tra nhãn và xuất dữ liệu huấn luyện.</p></div>
+<div id="actions"><button id="check"><i data-i="check"></i>Kiểm định</button><button id="export" class="primary"><i data-i="down"></i>Xuất dữ liệu</button></div></div>
+<section id="synth" class="grid">
+<article class="card view">
+<div class="bar"><strong><i data-i="frame"></i>Khung hình</strong><div id="modes" class="pills"><button>Ảnh gốc</button><button class="active">Đa giác</button><button>AABB</button><button>Mask</button></div></div>
+<div class="photo"><canvas width="512" height="384" id="preview"></canvas><span class="badge"><em></em> ẢNH TỔNG HỢP</span><span id="cam">CAM 07</span><button id="zoom" aria-label="Phóng to ảnh"><i data-i="zoom"></i></button></div>
+<div class="stats"><div><small>Chuỗi nhãn</small><strong id="full">—</strong></div><div><small>Ký tự thấy được</small><strong id="visible">—</strong></div><div><small>Che khuất biển</small><strong id="ratio">—</strong></div><div><small>Kích thước</small><strong>512 × 384</strong></div></div>
+<div class="gallerybar"><strong>Bối cảnh xe <span id="sceneNo"></span></strong><div><button id="prev" aria-label="Cảnh trước">‹</button><button id="next" aria-label="Cảnh tiếp">›</button></div></div>
+<div id="thumbs"></div>
+</article>
+<aside class="card panel">
+<div class="bar"><strong><i data-i="tune"></i>Cấu hình mẫu</strong><button id="reset" class="link"><i data-i="reset"></i>Đặt lại</button></div>
+<div class="controls">
+<label>Loại phương tiện<select id="fmt"><option>Ô tô · 1 dòng</option><option>Ô tô · 2 dòng</option><option>Xe máy · 2 dòng</option></select></label>
+<label for="text">Nội dung biển số</label>
+<div class="row"><input id="text" spellcheck="false" maxlength="15"><button id="random" title="Sinh biển số khác" aria-label="Sinh biển số khác"><i data-i="shuffle"></i></button></div>
+<label>Màu biển</label>
+<div class="colors" id="colors"><button><span></span>Trắng</button><button><span></span>Vàng</button><button><span></span>Xanh</button><button><span></span>Đỏ</button></div>
+<hr>
+<label>Ánh sáng</label>
+<div class="lights" id="lights"><button><i data-i="sun"></i>Ngày</button><button><i data-i="sunset"></i>Chiều</button><button><i data-i="moon"></i>Đêm</button></div>
+<div id="sliders"></div>
+<details><summary>Camera và hiệu ứng</summary><div id="extra"></div>
+<label>Cấu hình JPEG<select id="camera"><option>Điện thoại · 94%</option><option>Hành trình · 72%</option><option>Giám sát · 48%</option></select></label>
+<label class="inline"><input id="edge" type="checkbox"> Cắt một phần ở mép trái</label>
+<label>Seed<input type="number" min="0" max="4294967295" id="seed"></label></details>
+<button type="button" class="primary wide" id="testocr"><i data-i="scan"></i>Thử đọc ảnh này</button>
+</div></aside></section>
+<section id="recognize" class="grid" hidden>
+<article class="card upload"><div class="bar"><strong><i data-i="frame"></i>Ảnh đầu vào</strong><button id="sample">Dùng mẫu đang tạo</button></div>
+<div id="drop"><canvas id="source" hidden></canvas><div id="empty"><i data-i="upload"></i><h2>Thả ảnh vào đây</h2><p>PNG, JPEG hoặc WebP · Tối đa 12 MB</p></div></div>
+<div class="bar"><button id="choose"><i data-i="upload"></i>Chọn ảnh</button><button id="clear">Chọn lại 4 góc</button><input type="file" hidden accept="image/jpeg,image/png,image/webp" id="file"></div></article>
+<aside class="card panel"><div class="bar"><strong>Kết quả nhận diện</strong></div><div class="controls">
+<label>Phương pháp<select id="method"><option>So khớp ký tự · Trình duyệt</option><option>EasyOCR · Máy chủ HTGTGIS cục bộ</option></select></label>
+<p id="help"></p>
+<label id="recfmtLabel">Bố cục<select id="recfmt"><option>Ô tô · 1 dòng</option><option>Ô tô · 2 dòng</option><option>Xe máy · 2 dòng</option></select></label>
+<button class="primary wide" id="read"><i data-i="scan"></i>Nhận diện</button>
+<div id="results" role="status"></div>
+</div></aside></section>
+<section id="score" class="card controls" hidden>
+<h2>Chấm dự đoán OCR</h2><p>Dùng manifest của lô dữ liệu và dự đoán từng ID trong tập test. Mọi tệp được đọc ngay trong trình duyệt.</p>
+<div class="inputs"><label>Manifest JSON<input id="refs" type="file" accept=".json"></label><label>Dự đoán JSON<input id="pred" type="file" accept=".json"></label>
+<label>Giao thức<select id="protocol"><option value="unseen-plate">Biển chưa thấy</option><option value="unseen-condition">Điều kiện mới</option></select></label></div>
+<div class="row"><button id="runScore" class="primary">Chấm điểm</button><button id="example">Mẫu dự đoán trống</button></div>
+<pre id="report">Chưa có kết quả. Chỉ nghiệm thu trên dữ liệu thật được cấp phép qua CLI.</pre></section>
+<footer>HTGTGIS · Nghiên cứu nhận diện biển số Việt Nam <a href="https://github.com/xulytiengviet/HTGTGIS" target="_blank" rel="noopener">Mã nguồn ↗</a></footer>
+</main>
+<dialog id="modal"><div class="bar"><strong id="modalTitle"></strong><button id="close" aria-label="Đóng">×</button></div><div class="controls" id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
