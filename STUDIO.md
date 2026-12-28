@@ -2,10 +2,18 @@
 
 Dùng **HTGTGIS.cmd** trên Windows có Python 3 hoặc chạy `python -m http.server 8127 --bind 127.0.0.1 --directory studio`. Mở [Studio](http://127.0.0.1:8127/). Không cần tải mô hình để sinh ảnh. Dùng **Tạo dữ liệu → Thử đọc ảnh này** để đọc theo hình dạng ký tự, **Nhận diện → Chọn ảnh** để nhập ảnh từ máy.
 
+## Nhận diện GIS
+
+[Mở bản chạy trực tuyến](https://xulytiengviet.github.io/HTGTGIS/studio/). Trang mở đầu bằng ảnh tổng hợp để thử luồng quét. Ảnh mới thay thế mẫu ngay khi nhập. Bản đồ vector được đóng gói sẵn, không gửi ảnh hoặc biển số tới dịch vụ bản đồ. Khi EasyOCR trả nhiều biển, chọn từng dòng để chuyển vùng tô sáng. Có thể nhấp tỉnh trên bản đồ để xem mã, sau đó nhấn **Tra mã** để quay lại kết quả quét.
+
+Bảng ánh xạ 80 đầu số địa phương tới 34 tỉnh, thành theo [Phụ lục 02 Thông tư 51/2025/TT-BCA](https://congbao.chinhphu.vn/tai-ve-van-ban-so-51-2025-tt-bca-45356-57302#page=4). Đầu số 80 thuộc Cục CSGT. Địa danh cũ theo [Phụ lục 02 Thông tư 79/2024/TT-BCA](https://www.csgt.vn/upload/services/669893851_TT79.2024.TT.BCA.pdf#page=57) chỉ dùng để tham khảo. Mã 71 thuộc Vĩnh Long trong bảng mới và Bến Tre trong bảng cũ. Không thể suy ra ngày cấp, địa chỉ chủ xe hay vị trí xe. Chỉ áp dụng cho biển trong nước có đầu số địa phương. Không dùng cho biển quân đội hoặc ngoại giao.
+
+[Địa giới và bản quyền](studio/assets/MAP-NOTICE.md) · HDX COD-AB Việt Nam ngày 18/02/2026, CC BY 3.0 IGO, hình học SVG từ giathanh/vietnam-province-map. Dữ liệu khái quát phục vụ minh họa. Màu vùng tra cứu thủ công không thay đổi nội dung OCR.
+
 ## Ba luồng sử dụng
 
 - **Tạo dữ liệu**. Thử từng mẫu, đổi màu, nguồn sáng, độ mờ, che khuất, góc máy qua 24 bối cảnh. Đa giác màu xanh đánh dấu hình học gốc. AABB hiển thị phần còn nhìn thấy của từng ký tự. Kiểm định so lại SHA-256 ảnh và mask khi dựng lại. Phóng to để xem toàn bộ ảnh. Lô 90 hoặc 180 ảnh dùng lịch riêng theo seed, không sao chép các nút hiệu ứng hiện tại.
-- **Nhận diện**. Với ảnh nhập, bấm 4 góc theo chiều kim đồng hồ từ trên trái, chọn bố cục và đọc. Bộ so khớp mẫu dùng Barlow, thử 4 hoặc 5 số cuối và từ chối điểm tương đồng dưới 0,64. Đây là phép thử khi đã biết vùng biển. Điểm tương đồng chưa hiệu chuẩn thành xác suất. Với ảnh nhiều xe, cài môi trường Python 3.11 theo README, chạy `python app.py`, mở [Studio Flask](http://127.0.0.1:5000/studio/) và chọn EasyOCR. Mô hình có thể cần mạng ở lần đầu. Đường dẫn mới /api/studio xử lý ảnh trong RAM và trả kết quả trước/sau luật sửa. Trang cũ ở / vẫn có lịch sử ảnh trong static/uploads. Mặc định chạy Flask trên loopback, tắt debug.
+- **Nhận diện**. Studio thử khoanh vùng và nhận diện ngay khi chọn, kéo thả hoặc dán ảnh. Nếu cần, chọn 4 góc theo chiều kim đồng hồ từ trên trái. Bộ so khớp mẫu dùng Barlow, thử 4 hoặc 5 số cuối. Nếu chưa đủ rõ để đọc toàn chuỗi, hệ thống thử tách riêng hai chữ số đầu. Có thể sửa kết quả hoặc tự nhập mã để tra cứu. Đây là phép thử khi đã biết vùng biển. Điểm tương đồng chưa hiệu chuẩn thành xác suất. Với ảnh nhiều xe, cài môi trường Python 3.11 theo README, chạy `python app.py`, mở [Studio Flask](http://127.0.0.1:5000/studio/) và chọn EasyOCR. Mô hình có thể cần mạng ở lần đầu. Đường dẫn mới /api/studio xử lý ảnh trong RAM và trả kết quả trước/sau luật sửa. Trang cũ ở / vẫn có lịch sử ảnh trong static/uploads. Mặc định chạy Flask trên loopback, tắt debug.
 - **Đánh giá**. Chọn manifest, giao thức và dự đoán đúng từng ID test. Có thể tải khung dự đoán trống. Báo cáo không tự sửa chữ, không gộp hai giao thức.
 
 ## Biên dịch và tái lập

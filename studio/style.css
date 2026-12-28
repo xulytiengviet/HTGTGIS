@@ -53,3 +53,48 @@ pre{background:#eff5f5;max-height:420px;overflow:auto;white-space:pre-wrap;paddi
 @media(max-width:1050px){.grid{gap:14px}.stats strong{font-size:14px}.bar{padding:10px 14px}.pills button{padding:6px}.controls{padding:17px}nav{gap:0}#preview{aspect-ratio:4/3}}
 @media(max-width:870px){.grid,.inputs{grid-template-columns:1fr}.top{height:auto;flex-wrap:wrap;padding-top:13px}nav{order:3;width:100%;justify-content:center}nav button{flex:1}.heading{margin:20px 0;align-items:start;flex-wrap:wrap}.inputs{gap:5px}.stats div{padding-left:2.5%}#thumbs button{width:18%}}
 @media(max-width:580px){h1{font-size:25px}.heading p{font-size:13px}#actions{margin-top:6px;width:100%}#actions button{flex:1}.brand{font-size:19px}nav button{font-size:13px;padding:11px 2px;gap:5px}nav i svg{width:16px}.view .bar{flex-direction:column;align-items:stretch;padding:13px}.pills button{flex:1}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats div{padding-left:12px}.stats div:nth-child(odd){border:none}#thumbs button{width:24%}.local{font-size:12px}#drop{min-height:250px}footer{font-size:11px}.controls{padding:15px}.upload .bar{flex-wrap:wrap}}
+
+/* Plate scan and provincial map */
+#recognize{grid-template-columns:minmax(0,1.48fr) minmax(377px,1fr);gap:20px}
+#recognize .bar{min-height:61px}
+#recognize .bar button{font-size:13px;padding:8px 12px}
+.rowActions,.underPhoto,.plateEdit,.province,#options{display:flex;align-items:center;gap:9px}
+#drop{position:relative;min-height:340px;background:#14232b;color:white;overflow:hidden}
+#drop #empty p{color:#bed1da}#drop #empty i{color:#6df1d9}
+#source{max-width:100%;width:auto;max-height:545px;height:auto;min-width:0;vertical-align:middle}
+#drop{grid-template-columns:minmax(0,1fr)}
+#source[width="512"]{width:100%}
+#origin{position:absolute;top:14px;left:14px;border-radius:6px;padding:6px 10px;font:600 11px/1.5 monospace;letter-spacing:.7px;color:#fff;background:#10242ad9;pointer-events:none}
+.underPhoto{justify-content:space-between;padding:10px 19px;border-bottom:1px solid var(--line)}
+#results{margin:0;color:#355361;font-size:13px}
+#clear{color:var(--teal);padding:6px 0 6px 10px}
+.reader{display:flex;align-items:flex-end;gap:10px;padding:18px 20px 9px}
+.reader label{flex:1;min-width:0;margin:0}.reader select,.reader button{height:42px;margin-bottom:0;padding:7px 9px}
+#help{font-size:13px;padding:0 20px 18px;margin:2px 0}
+.gisTag{background:#e1f5ee;color:#006b60;border-radius:6px;padding:4px 10px;font:700 12px monospace;letter-spacing:1.3px}
+.lookup{padding:15px 20px 12px}
+.plateEdit{align-items:stretch}.plateEdit button{padding:9px 12px;color:#007364;border-color:#b2d8d5;background:#f1fbf9}
+#plateQuery{min-width:0;font:600 21px/1.2 Consolas,monospace;letter-spacing:1px;text-transform:uppercase}
+#plateQuery::placeholder{font:14px Arial,sans-serif;letter-spacing:0;text-transform:none}
+#evidence{font-size:12px;min-height:17px;margin:7px 0 0;color:#546b79}
+#options{flex-wrap:wrap;margin-bottom:10px}#options button{padding:6px 9px;font-size:12px;white-space:normal}#options button.chosen{background:#e6f8f4;color:var(--teal);border-color:#178377}
+.province{background:#e7f7f2;border:1px solid #c5e8dd;padding:14px 16px;gap:16px;margin:0 20px 14px;border-radius:12px}
+#numberBadge{font:700 28px/1.3 Consolas,monospace;color:white;background:#006d60;padding:9px;min-width:56px;text-align:center;border-radius:10px}
+.province small{font-size:10px;letter-spacing:1.2px;font-weight:700;color:#137260}
+.province h2{font-size:24px;line-height:1.2;color:#064c46;letter-spacing:-.5px;overflow-wrap:anywhere}
+.province p{font-size:13px;margin:3px 0 0;color:#284d50}.province #historical{font-size:12px;color:#3e6263}
+#geoview{position:relative;background-color:#eef6fa;background-image:linear-gradient(#407a9310 1px,transparent 1px),linear-gradient(90deg,#407a9310 1px,transparent 1px);background-size:32px 32px;border-block:1px solid #dce9ef}
+#country{display:block;width:100%;height:clamp(340px,29vw,398px)}
+#land [data-key]{fill:#93c5bd;stroke:#fff;stroke-width:1.6;cursor:pointer}
+#land [data-key]:hover{fill:#50a99d}#land [data-key].selected{fill:#00685e;stroke:#fff;stroke-width:2.2}
+#land g[data-key]{fill:#548d9c;stroke:none}
+.islandNames{pointer-events:none;font:500 30px 'Segoe UI',Arial,sans-serif;fill:#477083;text-anchor:middle}
+#focusRegion{position:absolute;top:12px;right:12px;padding:6px 9px;font-size:12px;box-shadow:0 2px 4px #273d4c0b}
+#focusRegion:disabled{cursor:default}
+.mapcredit{position:absolute;bottom:0;right:0;font-size:10px;color:#4f6870;padding:4px 8px;text-align:right;background:#f6fbfbe6;border-radius:7px 0 0}.mapcredit a{color:#305761}
+.geoFooter{padding:10px 20px 16px}.geoFooter select{margin:0 0 5px;padding:8px 12px}.geoFooter p,.geoFooter a{font-size:12px;line-height:1.55}
+.geoFooter a{display:inline-block;margin-top:4px;font-weight:600}
+@media(max-width:980px){#recognize{grid-template-columns:minmax(0,1.22fr) minmax(340px,1fr);gap:13px}.reader{flex-wrap:wrap}.reader button{width:100%}#recognize .bar{flex-wrap:wrap}#recognize .bar button{padding:7px}.lookup{padding:16px}.province{margin:0 14px 12px}}
+@media(max-width:790px){#recognize{grid-template-columns:minmax(0,1fr)}#drop{min-height:180px}.reader button{width:auto}.reader{padding:12px 15px 8px}.underPhoto{padding:7px 15px}#help{padding:0 15px 12px}.mapcredit{font-size:9px}#country{height:390px}.gis .bar{min-height:50px!important}}
+@media(max-width:510px){#recognize .bar strong{font-size:14px}#recognize .bar button{padding:7px;font-size:12px}#recognize .bar{padding:9px 12px;gap:6px}#recognize .rowActions{gap:6px}.reader button{width:100%}#source{max-height:400px}#country{height:350px}.reader label{font-size:12px}.reader select{font-size:13px}#plateQuery{font-size:18px}.province h2{font-size:21px}.geoFooter{padding:10px 14px}#help{font-size:12px}#clear{font-size:12px}#origin{font-size:10px;top:8px;left:8px}}
+

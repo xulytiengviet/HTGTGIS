@@ -2,9 +2,9 @@
 
 ## HTGTGIS Studio · C++17 và TypeScript
 
-**[Hướng dẫn Studio](STUDIO.md)** · [Lõi C++](engine/raster.cpp) · [Giao diện](studio/index.html) · [Nguồn ảnh](studio/assets/ATTRIBUTION.md)
+**[Quét ảnh và tra tỉnh, thành trên bản đồ](https://xulytiengviet.github.io/HTGTGIS/studio/)** · **[Hướng dẫn Studio](STUDIO.md)** · [Lõi C++](engine/raster.cpp) · [Giao diện](studio/index.html) · [Nguồn ảnh](studio/assets/ATTRIBUTION.md)
 
-Trên Windows có Python 3, mở **HTGTGIS.cmd**. Để dùng EasyOCR chạy `python app.py` và vào [Studio trên máy](http://127.0.0.1:5000/studio/). Trang tĩnh xử lý trong trình duyệt, hỗ trợ đọc ảnh có bốn góc, tạo bộ mẫu 90/180 ảnh và chấm dự đoán JSON. Dữ liệu tổng hợp dùng cho nghiên cứu, chưa đo hiệu năng camera thật.
+Trên Windows có Python 3, mở **HTGTGIS.cmd**. Để dùng EasyOCR chạy `python app.py` và vào [Studio trên máy](http://127.0.0.1:5000/studio/). Trang tĩnh xử lý trong trình duyệt, tự dò biển khi nhập ảnh, tra mã theo 34 tỉnh thành và cho phép chọn lại bốn góc, tạo bộ mẫu 90/180 ảnh và chấm dự đoán JSON. Dữ liệu tổng hợp dùng cho nghiên cứu, chưa đo hiệu năng camera thật.
 
 ## Tổng quan ứng dụng Flask gốc
 
